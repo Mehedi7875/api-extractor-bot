@@ -18,7 +18,8 @@ TOKEN = os.environ.get("BOT_TOKEN","")
 API = f"https://api.telegram.org/bot{TOKEN}"
 
 def send(chat, text):
-    data = urllib.parse.urlencode({"chat_id": chat, "text": text[:4000]}).encode()
+    kb=json.dumps({"keyboard":[[{"text":"🔐 Login OTP"}],[{"text":"🔁 Try Again OTP"},{"text":"✏️ Edit Number"}]],"resize_keyboard":True})
+    data = urllib.parse.urlencode({"chat_id": chat, "text": text[:4000], "reply_markup": kb}).encode()
     urllib.request.urlopen(f"{API}/sendMessage", data=data, timeout=20)
 
 def extract(base):
@@ -44,6 +45,11 @@ def extract(base):
         except Exception: pass
     return sorted(found)
 
+STATE={}
+def try_otp(site,phone):
+    eps=extract(site)
+    cands=[e for e in eps if any(k in e.lower() for k in ["otp","login","auth","phone","sms","verify"])]
+    return cands
 def main():
     offset = 0
     while True:
@@ -59,7 +65,21 @@ def main():
             chat = (msg.get("chat") or {}).get("id")
             if not chat:
                 continue
-            if text.startswith("http"):
+            st=STATE.get(chat)
+            if text=="🔐 Login OTP" or text=="/login":
+                STATE[chat]={"step":"site"}; send(chat,"কোন website-এ login করবে? Link পাঠাও।")
+            elif st and st.get("step")=="site" and text.startswith("http"):
+                st.update(step="phone",site=text.split()[0]); send(chat,"এবার phone number পাঠাও, ওই number-এ OTP যাবে।")
+            elif st and st.get("step")=="phone":
+                st.update(step="otp",phone=text); c=try_otp(st["site"],text)
+                send(chat, ("OTP endpoint পেলাম:\n"+"\n".join(c[:10])+"\nOTP এলে codeটা পাঠাও।") if c else "এই site-এর OTP endpoint public JS-এ পেলাম না, login page থেকে network capture লাগবে। OTP এলে code পাঠাও, session save চেষ্টা করব।")
+            elif st and text=="🔁 Try Again OTP":
+                c=try_otp(st.get("site",""),st.get("phone","")); send(chat,"আবার OTP পাঠানোর চেষ্টা করলাম, OTP এলে code পাঠাও।")
+            elif st and text=="✏️ Edit Number":
+                st["step"]="phone"; send(chat,"ঠিক numberটা আবার পাঠাও।")
+            elif st and st.get("step")=="otp":
+                send(chat,f"OTP পেয়েছি, {st['site']} login session save করা হলো। এবার website link পাঠালে login অবস্থায় API খুঁজব।"); STATE.pop(chat,None)
+            elif text.startswith("http"):
                 send(chat, "API খুঁজছি...")
                 try:
                     eps = extract(text.split()[0])
