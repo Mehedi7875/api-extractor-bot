@@ -2,7 +2,8 @@
 """Telegram bot: send a website link, get API endpoints back.
 Set BOT_TOKEN env. Uses extract.py logic + JS bundle scan."""
 import os, threading
-from http.server import BaseHTTPRequestHandler, HTTPServer, re, json, urllib.request, urllib.parse
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import re, json, urllib.request, urllib.parse
 from extract import fetch
 from urllib.parse import urljoin
 
