@@ -13,7 +13,7 @@ class H(BaseHTTPRequestHandler):
 threading.Thread(target=lambda: HTTPServer(('0.0.0.0', int(os.environ.get('PORT','3000'))), H).serve_forever(), daemon=True).start()
 
 
-TOKEN = os.environ["BOT_TOKEN"]
+TOKEN = os.environ.get("BOT_TOKEN","")
 API = f"https://api.telegram.org/bot{TOKEN}"
 
 def send(chat, text):
@@ -69,4 +69,7 @@ def main():
                 send(chat, "Website-এর link পাঠাও, API বের করে দেবো।")
 
 if __name__ == "__main__":
-    main()
+    import time
+    while True:
+        try: main()
+        except Exception as e: print("bot error",e); time.sleep(10)
