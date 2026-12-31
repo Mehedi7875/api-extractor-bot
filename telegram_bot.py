@@ -18,7 +18,7 @@ TOKEN = os.environ.get("BOT_TOKEN","")
 API = f"https://api.telegram.org/bot{TOKEN}"
 
 def send(chat, text):
-    kb=json.dumps({"keyboard":[[{"text":"🔐 Login OTP"}],[{"text":"🔁 Try Again OTP"},{"text":"✏️ Edit Number"}]],"resize_keyboard":True})
+    kb=json.dumps({"keyboard":[[{"text":"🔐 Login OTP"}],[{"text":"💾 Save Website"},{"text":"🔄 Change Website"}],[{"text":"🔁 Try Again OTP"},{"text":"✏️ Edit Number"}]],"resize_keyboard":True})
     data = urllib.parse.urlencode({"chat_id": chat, "text": text[:4000], "reply_markup": kb}).encode()
     urllib.request.urlopen(f"{API}/sendMessage", data=data, timeout=20)
 
@@ -46,6 +46,7 @@ def extract(base):
     return sorted(found)
 
 STATE={}
+SAVED={}
 def try_otp(site,phone):
     eps=extract(site)
     cands=[e for e in eps if any(k in e.lower() for k in ["otp","login","auth","phone","sms","verify"])]
@@ -66,8 +67,17 @@ def main():
             if not chat:
                 continue
             st=STATE.get(chat)
-            if text=="🔐 Login OTP" or text=="/login":
-                STATE[chat]={"step":"site"}; send(chat,"কোন website-এ login করবে? Link পাঠাও।")
+            if text=="💾 Save Website":
+                STATE[chat]={"step":"save_site"}; send(chat,"যে website save করবে তার link পাঠাও।")
+            elif text=="🔄 Change Website":
+                STATE[chat]={"step":"save_site"}; send(chat,"নতুন website link পাঠাও, আগেরটা বদলে যাবে।")
+            elif st and st.get("step")=="save_site" and text.startswith("http"):
+                SAVED[chat]=text.split()[0]; STATE[chat]={"step":"phone","site":SAVED[chat]}; send(chat,f"Save হয়ে গেছে: {SAVED[chat]}\nএবার number পাঠাও, OTP যাবে।")
+            elif text=="🔐 Login OTP" or text=="/login":
+                if chat in SAVED:
+                    STATE[chat]={"step":"phone","site":SAVED[chat]}; send(chat,f"Saved website: {SAVED[chat]}\nNumber পাঠাও, OTP যাবে।")
+                else:
+                    STATE[chat]={"step":"site"}; send(chat,"কোন website-এ login করবে? Link পাঠাও।")
             elif st and st.get("step")=="site" and text.startswith("http"):
                 st.update(step="phone",site=text.split()[0]); send(chat,"এবার phone number পাঠাও, ওই number-এ OTP যাবে।")
             elif st and st.get("step")=="phone":
