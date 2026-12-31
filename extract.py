@@ -35,6 +35,15 @@ def main():
         for m in re.findall(p, blob):
             if len(m) < 300 and "${" not in m:
                 found.add(urljoin(base, m))
+    # Probe common OpenAPI/Swagger docs (public GET only)
+    for path in ["/openapi.json","/swagger.json","/api/openapi.json","/api/docs","/swagger","/.well-known/openapi.json"]:
+        try:
+            t=fetch(urljoin(base,path))
+            if "openapi" in t[:2000].lower() or "swagger" in t[:2000].lower():
+                found.add(urljoin(base,path))
+                for ep in re.findall(r'"(/[^"]+)"\s*:\s*\{\s*"(?:get|post|put|delete|patch)"', t):
+                    found.add(urljoin(base,ep))
+        except Exception: pass
     print(json.dumps({"site": base, "js_files": len(js_urls),
                       "endpoints": sorted(found)}, indent=2))
 

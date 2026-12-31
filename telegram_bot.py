@@ -27,6 +27,12 @@ def extract(base):
         for m in re.findall(p, blob):
             if len(m) < 300 and "${" not in m:
                 found.add(urljoin(base, m))
+    for path in ["/openapi.json","/swagger.json","/api/openapi.json","/api/docs"]:
+        try:
+            tx=fetch(urljoin(base,path))
+            if "openapi" in tx[:2000].lower() or "swagger" in tx[:2000].lower():
+                found.add(urljoin(base,path))
+        except Exception: pass
     return sorted(found)
 
 def main():
